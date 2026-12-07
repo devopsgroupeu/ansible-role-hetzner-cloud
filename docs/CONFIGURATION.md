@@ -384,6 +384,33 @@ hcloud_load_balancers:
     state: present
 ```
 
+A private API load balancer, reachable only on the private network at a fixed address, with health checks:
+
+```yaml
+hcloud_load_balancers:
+  - name: api-lb
+    load_balancer_type: lb11
+    location: fsn1
+    network: prod-net
+    network_ip: "10.0.1.5"
+    disable_public_interface: true
+    services:
+      - protocol: tcp
+        listen_port: 6443
+        health_check:
+          protocol: tcp
+          port: 6443
+          interval: 5
+          timeout: 3
+          retries: 2
+    targets:
+      - type: label_selector
+        label_selector: "role=control-plane"
+        use_private_ip: true
+```
+
+Hetzner creates every load balancer with a public interface and refuses to disable it before the load balancer is on a network. On a new load balancer the role therefore attaches the network first and disables the public interface right after, in the same run. To make an existing public load balancer private, it must already be attached to `network`.
+
 | Sub-key | Type | Required | Description |
 |---|---|---|---|
 | `name` | str | Yes | Load balancer name. |
@@ -393,7 +420,9 @@ hcloud_load_balancers:
 | `algorithm` | str | No | Load balancing algorithm: `round_robin` (default) or `least_connections`. |
 | `delete_protection` | bool | No | Prevent accidental deletion of this load balancer. |
 | `network` | str | No | Private network name to attach the load balancer to for private IP routing. |
+| `network_ip` | str | No | Fixed address on `network`. Set when the load balancer is attached; changing it later does not move it. Hetzner picks a free address when omitted. Requires `network`. |
+| `disable_public_interface` | bool | No | `true` runs the load balancer without a public interface (default `false`). Requires `network` and `use_private_ip: true` on every `server` and `label_selector` target. |
 | `labels` | dict | No | Arbitrary key/value labels. |
-| `services` | list[dict] | No | Service definitions (protocol, listen_port, destination_port). Each becomes a `load_balancer_service` task. |
+| `services` | list[dict] | No | Service definitions (protocol, listen_port, destination_port, proxyprotocol, health_check). For `tcp`, `destination_port` defaults to `listen_port`. `health_check` takes `protocol` and `port` (both required), `interval`, `timeout`, `retries` and `http`, as in `hetzner.hcloud.load_balancer_service`; Hetzner's defaults apply when it is omitted. Health checks need `hetzner.hcloud >= 7.1.0`. Each service becomes a `load_balancer_service` task. |
 | `targets` | list[dict] | No | Target definitions (type, label_selector/server, use_private_ip). Each becomes a `load_balancer_target` task. |
 | `state` | str | No | Per-resource state override. |

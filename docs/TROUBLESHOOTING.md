@@ -79,6 +79,8 @@ The offline molecule scenario (`molecule test -s default`) uses this approach an
 
 **Fix:** `ansible-galaxy collection install -r requirements.yml --force` (or remove the older copy that shadows it).
 
+The message says `>=7.1.0` when a load balancer service sets `health_check`: older collection versions re-send the health check on every run, so the role refuses them for it.
+
 ---
 
 ## Rate limits

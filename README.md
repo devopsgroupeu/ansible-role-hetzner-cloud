@@ -73,7 +73,7 @@ collections:
     version: ">=6.9.0,<8.0.0"
 ```
 
-The role supports `hetzner.hcloud` `>=6.9.0,<8.0.0` (checked by `preflight.yml`); CI tests the latest 7.x release. A new major version is only allowed after it has been tested.
+The role supports `hetzner.hcloud` `>=6.9.0,<8.0.0` (checked by `preflight.yml`); CI tests the latest 7.x release. A new major version is only allowed after it has been tested. Load balancer service health checks need `>=7.1.0`: older versions re-send them on every run, so preflight refuses them there.
 
 ### Python
 
@@ -143,7 +143,7 @@ All tunables are prefixed `hcloud_*`. Full documented defaults are in [`defaults
 | `hcloud_primary_ips` | list[dict] | `[]` | Stable pre-created public IPs. Required sub-keys: `name`, `type`. |
 | `hcloud_floating_ips` | list[dict] | `[]` | Floating IPs (e.g. HA VIP for a load balancer). Required sub-keys: `name`, `type`. |
 | `hcloud_volumes` | list[dict] | `[]` | Block storage volumes. Required sub-keys: `name`, `size`. |
-| `hcloud_load_balancers` | list[dict] | `[]` | Managed load balancers (off by default). Required sub-keys: `name`, `load_balancer_type`. |
+| `hcloud_load_balancers` | list[dict] | `[]` | Managed load balancers (off by default). Required sub-keys: `name`, `load_balancer_type`. Optional: a fixed private address (`network_ip`), no public interface (`disable_public_interface`) and service health checks (`services[].health_check`). |
 
 Full per-item sub-key documentation is in [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md).
 
@@ -207,7 +207,7 @@ The `molecule/teardown-gate/` scenario is also fully offline (no `HCLOUD_TOKEN`)
 molecule test -s teardown-gate
 ```
 
-The `molecule/mock-api/` scenario makes real `hetzner.hcloud` module calls against an in-memory stand-in of the Hetzner API on `127.0.0.1` (dummy token, no cloud resources) and asserts on the requests it receives: floating IP re-runs, scoped `--tags` runs, single-pass teardown, firewall bindings, server options, `--check` and the dynamic inventory snippet. It needs no Docker. Set `MOCK_HCLOUD_PORT` if port 18742 is taken.
+The `molecule/mock-api/` scenario makes real `hetzner.hcloud` module calls against an in-memory stand-in of the Hetzner API on `127.0.0.1` (dummy token, no cloud resources) and asserts on the requests it receives: floating IP re-runs, scoped `--tags` runs, single-pass teardown, firewall bindings, server options, a private load balancer with health checks, `--check` and the dynamic inventory snippet. It needs no Docker. Set `MOCK_HCLOUD_PORT` if port 18742 is taken.
 
 ```bash
 molecule test -s mock-api

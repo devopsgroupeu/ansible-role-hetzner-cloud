@@ -209,11 +209,16 @@ hcloud_volumes: []
 #     load_balancer_type: lb11
 #     location: fsn1
 #     network: prod-net
+#     network_ip: "10.0.1.5"          # optional fixed private address
+#     disable_public_interface: true  # optional, needs network
 #     labels: {}
 #     services:
 #       - protocol: tcp
 #         listen_port: 6443
 #         destination_port: 6443
+#         health_check:               # optional, needs hetzner.hcloud >= 7.1.0
+#           protocol: tcp
+#           port: 6443
 #     targets:
 #       - type: label_selector
 #         label_selector: "role=control-plane"
