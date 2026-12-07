@@ -1,0 +1,37 @@
+---
+# Private load balancer settings Hetzner would refuse half-way through a run:
+# a fixed address or no public interface without a network, and no public
+# interface with a target that uses the public IP.
+- name: Case - invalid private load balancers
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+    hcloud_load_balancers:
+      - name: no-net-lb
+        load_balancer_type: lb11
+        location: fsn1
+        network_ip: "10.0.1.5"
+        disable_public_interface: true
+      - name: public-target-lb
+        load_balancer_type: lb11
+        location: fsn1
+        network: k8s-net
+        disable_public_interface: true
+        targets:
+          - type: label_selector
+            label_selector: "role=control-plane"
+      - name: valid-lb
+        load_balancer_type: lb11
+        location: fsn1
+        network: k8s-net
+        disable_public_interface: true
+        targets:
+          - type: server
+            server: cp-01
+            use_private_ip: true
+
+  roles:
+    - ansible-role-hetzner-cloud

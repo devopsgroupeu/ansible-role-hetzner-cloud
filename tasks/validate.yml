@@ -235,9 +235,18 @@
     that:
       - item.name is defined and item.name | length > 0
       - (item.state | default(hcloud_state)) == 'absent' or item.load_balancer_type is defined
+      - item.network | default('') | length > 0 or
+        (item.network_ip is not defined and not item.disable_public_interface | default(false))
+      - >-
+        not item.disable_public_interface | default(false) or
+        item.targets | default([]) | rejectattr('type', 'eq', 'ip')
+        | map(attribute='use_private_ip', default=false) | reject | list | length == 0
     fail_msg: >-
       Load balancer entry invalid: 'name' is required; 'load_balancer_type' is
-      required when state=present. Entry: {{ item | to_json }}
+      required when state=present; 'network_ip' and 'disable_public_interface'
+      need 'network'; with 'disable_public_interface' every server and
+      label_selector target needs 'use_private_ip: true'.
+      Entry: {{ item | to_json }}
     success_msg: "Load balancer '{{ item.name }}' validated"
   loop: "{{ hcloud_load_balancers }}"
   loop_control:

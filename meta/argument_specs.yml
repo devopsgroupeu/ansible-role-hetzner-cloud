@@ -803,6 +803,24 @@ argument_specs:
             description: >
               Private network name to attach the load balancer to for private
               IP routing.
+          network_ip:
+            type: str
+            required: false
+            description: >
+              Fixed address of the load balancer on 'network'. Set at attach
+              time; changing it later does not move an attached load balancer.
+              Hetzner picks a free address when omitted. Requires 'network'.
+          disable_public_interface:
+            type: bool
+            required: false
+            default: false
+            description: >
+              Run the load balancer without a public interface, so it is
+              reachable only on 'network'. Hetzner creates every load balancer
+              with one, so a new load balancer is public until the role has
+              attached it to 'network' and disabled it in the same run.
+              Requires 'network' and use_private_ip on server and
+              label_selector targets.
           labels:
             type: dict
             required: false
@@ -839,6 +857,46 @@ argument_specs:
                 type: bool
                 required: false
                 description: Whether to enable PROXY protocol to targets.
+              health_check:
+                type: dict
+                required: false
+                description: >
+                  Health check of the targets, passed to
+                  hetzner.hcloud.load_balancer_service. Hetzner uses its own
+                  defaults when omitted. Needs hetzner.hcloud >= 7.1.0 (older
+                  versions re-send it on every run and send unset fields as
+                  null); preflight enforces this.
+                options:
+                  protocol:
+                    type: str
+                    required: true
+                    choices:
+                      - tcp
+                      - http
+                      - https
+                    description: Health check protocol.
+                  port:
+                    type: int
+                    required: true
+                    description: Port the health check connects to on targets.
+                  interval:
+                    type: int
+                    required: false
+                    description: Seconds between checks.
+                  timeout:
+                    type: int
+                    required: false
+                    description: Seconds before a check fails.
+                  retries:
+                    type: int
+                    required: false
+                    description: Failed checks before a target is unhealthy.
+                  http:
+                    type: dict
+                    required: false
+                    description: >
+                      domain, path, response, status_codes and tls for http
+                      and https checks, as in the module.
               state:
                 type: str
                 required: false

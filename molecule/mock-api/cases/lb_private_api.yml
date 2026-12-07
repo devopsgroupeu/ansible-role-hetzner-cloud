@@ -1,0 +1,49 @@
+---
+# A private API load balancer as an RKE2 HA cluster needs it: a fixed address
+# on the private network, no public interface and health checks on the
+# Kubernetes API and RKE2 supervisor ports. Hetzner creates every load
+# balancer with a public interface and only disables it once the load
+# balancer is on a network.
+- name: Case - private API load balancer
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+    hcloud_networks:
+      - name: k8s-net
+        ip_range: "10.0.0.0/16"
+    hcloud_subnetworks:
+      - network: k8s-net
+        type: cloud
+        network_zone: eu-central
+        ip_range: "10.0.1.0/24"
+    hcloud_load_balancers:
+      - name: api-lb
+        load_balancer_type: lb11
+        location: fsn1
+        network: k8s-net
+        network_ip: "10.0.1.5"
+        disable_public_interface: true
+        services:
+          - protocol: tcp
+            listen_port: 6443
+            health_check:
+              protocol: tcp
+              port: 6443
+              interval: 5
+              timeout: 3
+              retries: 2
+          - protocol: tcp
+            listen_port: 9345
+            health_check:
+              protocol: tcp
+              port: 9345
+        targets:
+          - type: label_selector
+            label_selector: "role=control-plane"
+            use_private_ip: true
+
+  roles:
+    - ansible-role-hetzner-cloud

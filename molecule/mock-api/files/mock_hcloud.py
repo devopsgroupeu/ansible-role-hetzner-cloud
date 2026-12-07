@@ -3,7 +3,8 @@
 
 Only what the role's modules call is modelled, with the conflict rules that
 matter for ordering (assigned IPs and in-use firewalls cannot be deleted, a
-Primary IP can only be unassigned from a powered-off server).
+Primary IP can only be unassigned from a powered-off server, a load
+balancer's public interface can only be disabled once it is on a network).
 Every request is logged; the test harness reads and resets state through:
 
   GET  /__mock/log    -> {"requests": ["METHOD /path?query", ...]}
@@ -168,7 +169,8 @@ def lb_service(svc):
             "proxyprotocol": False, "http": None,
             "health_check": {"protocol": "tcp", "port": port, "interval": 15,
                              "timeout": 10, "retries": 3, "http": None}}
-    full.update(svc)
+    # Like Hetzner, fields left out of the health check keep their defaults.
+    full.update(svc, health_check=dict(full["health_check"], **(svc.get("health_check") or {})))
     return full
 
 
@@ -239,6 +241,17 @@ def run_action(col, obj, name, body):
         obj["services"] = [s for s in obj["services"] if s.get("listen_port") != body.get("listen_port")]
     elif col == "load_balancers" and name == "add_target":
         obj["targets"].append(body)
+    elif col == "load_balancers" and name == "disable_public_interface":
+        # Hetzner's call-specific errors for this action.
+        if not obj["private_net"]:
+            return 422, {"error": {"code": "load_balancer_not_attached_to_network",
+                                   "message": "not attached to a network", "details": {}}}
+        if any(t.get("type") != "ip" and not t.get("use_private_ip") for t in obj["targets"]):
+            return 422, {"error": {"code": "targets_without_use_private_ip",
+                                   "message": "targets use the public IP", "details": {}}}
+        obj["public_net"]["enabled"] = False
+    elif col == "load_balancers" and name == "enable_public_interface":
+        obj["public_net"]["enabled"] = True
     return 201, {"action": action(name)}
 
 
