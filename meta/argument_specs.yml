@@ -834,7 +834,7 @@ argument_specs:
                 required: false
                 description: >
                   Port traffic is forwarded to on targets. Defaults to
-                  listen_port when omitted.
+                  listen_port for tcp; http and https keep Hetzner's default.
               proxyprotocol:
                 type: bool
                 required: false

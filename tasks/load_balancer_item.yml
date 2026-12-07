@@ -38,7 +38,9 @@
     load_balancer: "{{ hcloud_lb_item.name }}"
     protocol: "{{ svc_item.protocol }}"
     listen_port: "{{ svc_item.listen_port }}"
-    destination_port: "{{ svc_item.destination_port | default(omit) }}"
+    # The module requires it for tcp; http and https keep Hetzner's default.
+    destination_port: >-
+      {{ svc_item.destination_port | default(svc_item.listen_port if svc_item.protocol == 'tcp' else omit) }}
     proxyprotocol: "{{ svc_item.proxyprotocol | default(omit) }}"
     state: "{{ svc_item.state | default(hcloud_lb_item.state | default(hcloud_state)) }}"
   loop: "{{ hcloud_lb_item.services | default([]) }}"
