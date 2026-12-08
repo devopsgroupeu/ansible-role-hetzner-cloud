@@ -40,6 +40,9 @@
             health_check:
               protocol: tcp
               port: 9345
+          # No destination_port: the role leaves it to Hetzner for http.
+          - protocol: http
+            listen_port: 8080
         targets:
           - type: label_selector
             label_selector: "role=control-plane"

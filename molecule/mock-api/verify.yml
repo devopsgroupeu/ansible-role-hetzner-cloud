@@ -402,12 +402,13 @@
           - out is search('failed. .localhost. .item=no-net-lb.')
           - out is search('failed. .localhost. .item=public-target-lb.')
           - out is not search('failed. .localhost. .item=valid-lb.')
+          - out is not search('failed. .localhost. .item=string-false-lb.')
           - mock_requests | length == 0
         fail_msg: >-
           Validation let an invalid private load balancer through or called the API.
           Requests: {{ mock_requests }}
           Output: {{ mock_case_runs.results[0].stdout_lines | default([]) }}
-        success_msg: "no-net-lb and public-target-lb refused, valid-lb accepted, no API call"
+        success_msg: "no-net-lb and public-target-lb refused, valid-lb and string-false-lb accepted, no API call"
 
     - name: Case - health checks with hetzner.hcloud 7.0.1
       ansible.builtin.include_tasks: tasks/run_case.yml
@@ -474,6 +475,13 @@
         net: "{{ mock_state.networks | selectattr('name', 'eq', 'k8s-net') | first | default({}) }}"
         lb: "{{ mock_state.load_balancers | selectattr('name', 'eq', 'api-lb') | first | default({}) }}"
         checks: "{{ lb.services | default([]) | items2dict(key_name='listen_port', value_name='health_check') }}"
+        added: >-
+          {{ mock_bodies | selectattr('request', 'search', '/actions/add_service$')
+             | map(attribute='body') | selectattr('protocol', 'eq', 'tcp')
+             | items2dict(key_name='listen_port', value_name='destination_port') }}
+        http_added: >-
+          {{ mock_bodies | selectattr('request', 'search', '/actions/add_service$')
+             | map(attribute='body') | selectattr('listen_port', 'eq', 8080) | list }}
       ansible.builtin.assert:
         that:
           - mock_case_runs.results | map(attribute='rc') | list == [0, 0]
@@ -485,12 +493,17 @@
           - checks[6443].protocol == 'tcp' and checks[6443].port == 6443
           - "[checks[6443].interval, checks[6443].timeout, checks[6443].retries] == [5, 3, 2]"
           - checks[9345].protocol == 'tcp' and checks[9345].port == 9345
+          - added[6443] == 6443 and added[9345] == 9345
+          - http_added | length == 1 and 'destination_port' not in http_added[0]
           - mock_case_runs.results[1].stdout_lines | last is search('changed=0')
         fail_msg: >-
           The private API load balancer is wrong or not idempotent.
           Load balancers: {{ mock_state.load_balancers }}. Requests: {{ mock_requests }}
+          add_service bodies: {{ mock_bodies | selectattr('request', 'search', '/actions/add_service$') | list }}
           Outputs: {{ mock_case_runs.results | map(attribute='stdout_lines') | map('last') | list }}
-        success_msg: "api-lb at 10.0.1.5, public interface disabled once, health checks set; second run unchanged"
+        success_msg: >-
+          api-lb at 10.0.1.5, public interface disabled once, health checks set, tcp
+          destination_port defaulted to listen_port, http left to Hetzner; second run unchanged
 
     # The shipped dynamic inventory snippet, run through the real
     # hetzner.hcloud.hcloud plugin (it honours HCLOUD_ENDPOINT too).

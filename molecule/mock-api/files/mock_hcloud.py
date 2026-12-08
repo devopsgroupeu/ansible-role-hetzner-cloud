@@ -7,7 +7,8 @@ Primary IP can only be unassigned from a powered-off server, a load
 balancer's public interface can only be disabled once it is on a network).
 Every request is logged; the test harness reads and resets state through:
 
-  GET  /__mock/log    -> {"requests": ["METHOD /path?query", ...]}
+  GET  /__mock/log    -> {"requests": ["METHOD /path?query", ...],
+                          "bodies": [{"request": "METHOD /path", "body": {...}}, ...]}
   GET  /__mock/state  -> {"<collection>": [{...}, ...]}
   POST /__mock/reset  -> body {"seed": {"<collection>": [{...}, ...]}}
 
@@ -51,7 +52,7 @@ SINGULAR = {"ssh_keys": "ssh_key", "networks": "network", "firewalls": "firewall
             "primary_ips": "primary_ip", "floating_ips": "floating_ip",
             "volumes": "volume", "load_balancers": "load_balancer"}
 
-STATE = {"next_id": 100, "log": [], "res": {k: [] for k in SINGULAR}}
+STATE = {"next_id": 100, "log": [], "bodies": [], "res": {k: [] for k in SINGULAR}}
 
 
 def new_id():
@@ -171,6 +172,11 @@ def lb_service(svc):
                              "timeout": 10, "retries": 3, "http": None}}
     # Like Hetzner, fields left out of the health check keep their defaults.
     full.update(svc, health_check=dict(full["health_check"], **(svc.get("health_check") or {})))
+    # Like Hetzner, http and https services always carry an http block.
+    if full["protocol"] in ("http", "https"):
+        full["http"] = dict({"cookie_name": "HCLBSTICKY", "cookie_lifetime": 300, "certificates": [],
+                             "redirect_http": False, "sticky_sessions": False, "timeout_idle": 60},
+                            **(svc.get("http") or {}))
     return full
 
 
@@ -308,14 +314,17 @@ class Handler(BaseHTTPRequestHandler):
             if parts[1] == "reset":
                 STATE["res"] = {k: [] for k in SINGULAR}
                 STATE["log"] = []
+                STATE["bodies"] = []
                 for col, items in (body.get("seed") or {}).items():
                     for item in items:
                         STATE["res"][col].append(build(col, item))
                 return self.send(200, {"ok": True})
             if parts[1] == "state":
                 return self.send(200, STATE["res"])
-            return self.send(200, {"requests": STATE["log"]})
+            return self.send(200, {"requests": STATE["log"], "bodies": STATE["bodies"]})
         STATE["log"].append("%s %s" % (method, self.path))
+        if length:
+            STATE["bodies"].append({"request": "%s %s" % (method, url.path), "body": body})
         col = parts[0]
         meta = {"pagination": {"page": 1, "per_page": 50, "previous_page": None,
                                "next_page": None, "last_page": 1, "total_entries": 0}}

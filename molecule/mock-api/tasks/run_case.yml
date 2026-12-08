@@ -1,8 +1,8 @@
 ---
 # Reset the mock to case.seed, run cases/<case.playbook> case.runs times
 # (with case.args and the extra environment case.env) and expose the runs
-# (mock_case_runs), the request log (mock_requests) and the resulting
-# resources (mock_state).
+# (mock_case_runs), the request log (mock_requests), the request bodies
+# (mock_bodies) and the resulting resources (mock_state).
 - name: Reset the mock API state - {{ case.name }}
   ansible.builtin.uri:
     url: "{{ mock_url }}/__mock/reset"
@@ -40,4 +40,5 @@
 - name: Expose the request log and resources - {{ case.name }}
   ansible.builtin.set_fact:
     mock_requests: "{{ mock_case_log.json.requests }}"
+    mock_bodies: "{{ mock_case_log.json.bodies }}"
     mock_state: "{{ mock_case_state.json }}"
