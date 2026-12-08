@@ -121,7 +121,7 @@ All tunables are prefixed `hcloud_*`. Full documented defaults are in [`defaults
 | `hcloud_state` | str | `present` | Global default state (`present`\|`absent`) |
 | `hcloud_allow_teardown` | bool | `false` | Hard guard - must be `true` to allow any `state: absent` |
 | `hcloud_no_log` | bool | `true` | Suppress sensitive output; set `false` for debugging only |
-| `hcloud_default_location` | str | `fsn1` | Fallback location slug for servers/IPs |
+| `hcloud_default_location` | str | `fsn1` | Fallback location slug for servers, IPs and load balancers; subnetworks without `network_zone` get its zone |
 | `hcloud_default_image` | str | `debian-12` | Fallback OS image for servers |
 | `hcloud_managed_label_key` | str | `managed-by` | Label key stamped on every created resource |
 | `hcloud_managed_label_value` | str | `ansible-hetzner-cloud` | Label value paired with the managed-by key |
@@ -135,7 +135,7 @@ All tunables are prefixed `hcloud_*`. Full documented defaults are in [`defaults
 |---|---|---|---|
 | `hcloud_ssh_keys` | list[dict] | `[]` | SSH keys to upload. Required sub-keys: `name`. |
 | `hcloud_networks` | list[dict] | `[]` | Private networks. Required sub-keys: `name`, `ip_range`. |
-| `hcloud_subnetworks` | list[dict] | `[]` | Subnets within networks. Required sub-keys: `network`, `type`, `network_zone`, `ip_range`. |
+| `hcloud_subnetworks` | list[dict] | `[]` | Subnets within networks. Required sub-keys: `network`, `type`, `ip_range`; `network_zone` defaults to the zone of `hcloud_default_location`. |
 | `hcloud_firewalls` | list[dict] | `[]` | Firewall rules and `apply_to` bindings (servers or label selectors). Required sub-keys: `name`. |
 | `hcloud_placement_groups` | list[dict] | `[]` | Anti-affinity groups. Required sub-keys: `name`, `type` (`spread`). |
 | `hcloud_servers` | list[dict] | `[]` | Compute instances. Required sub-keys: `name`, `server_type` (when `state: present`). |

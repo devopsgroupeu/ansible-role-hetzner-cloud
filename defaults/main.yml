@@ -32,7 +32,8 @@ hcloud_allow_teardown: false
 # Set false temporarily for debugging; never leave false in CI/CD.
 hcloud_no_log: true
 
-# Fallback location for servers and primary IPs when not set per-resource.
+# Fallback location for servers, primary IPs and load balancers when not set
+# per-resource. Subnetworks without network_zone get its zone (vars/main.yml).
 # Hetzner location slug (e.g. fsn1, nbg1, hel1, ash, hil).
 hcloud_default_location: fsn1
 
@@ -84,7 +85,8 @@ hcloud_networks: []
 
 # ── Subnetworks ───────────────────────────────────────────────────────────────
 # Subnets within a private network. Parent network must already exist.
-# Required per-item: network, type, network_zone, ip_range.
+# Required per-item: network, type, ip_range. network_zone defaults to the
+# zone of hcloud_default_location.
 # hcloud_subnetworks:
 #   - network: prod-net
 #     type: cloud
@@ -203,7 +205,9 @@ hcloud_volumes: []
 
 # ── Load balancers ────────────────────────────────────────────────────────────
 # Managed load balancers (alternative to a self-hosted load balancer). Off by default.
-# Required per-item: name, load_balancer_type, location (or network_zone).
+# Required per-item: name, load_balancer_type. location defaults to
+# hcloud_default_location unless network_zone is set. network_ip must not be
+# the ip of an hcloud_server_networks entry on the same network.
 # hcloud_load_balancers:
 #   - name: api-lb
 #     load_balancer_type: lb11

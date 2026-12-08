@@ -23,7 +23,9 @@
   hetzner.hcloud.load_balancer:
     name: "{{ hcloud_lb_item.name }}"
     load_balancer_type: "{{ hcloud_lb_item.load_balancer_type | default(omit) }}"
-    location: "{{ hcloud_lb_item.location | default(omit) }}"
+    # Without location or network_zone the LB goes to hcloud_default_location.
+    location: >-
+      {{ hcloud_lb_item.location | default(omit if hcloud_lb_item.network_zone is defined else hcloud_default_location) }}
     network_zone: "{{ hcloud_lb_item.network_zone | default(omit) }}"
     algorithm: "{{ hcloud_lb_item.algorithm | default(omit) }}"
     delete_protection: "{{ hcloud_lb_item.delete_protection | default(omit) }}"

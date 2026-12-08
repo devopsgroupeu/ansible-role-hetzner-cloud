@@ -504,3 +504,81 @@
           Invalid server entries passed argument validation.
           Unknown key: '{{ server_unknown_msg }}'. Protection: '{{ server_protection_msg }}'.
         success_msg: "Unknown server keys, power states and a lone protection flag are rejected"
+
+# =============================================================================
+# Seventh play: the network zone follows hcloud_default_location when a
+# subnetwork leaves it out, and a load balancer may not take a private
+# address a server already uses on the same network.
+# =============================================================================
+- name: Verify network zone defaults and load balancer address collisions
+  hosts: all
+  gather_facts: false
+
+  vars:
+    hcloud_provision: false
+    hcloud_subnetworks:
+      - network: demo-net
+        type: cloud
+        ip_range: "10.0.1.0/24"
+    hcloud_server_networks:
+      - server: demo-cp-01
+        network: demo-net
+        ip: "10.0.1.11"
+
+  tasks:
+    - name: Run the role with a subnetwork zone from a known location
+      ansible.builtin.include_role:
+        name: ansible-role-hetzner-cloud
+      vars:
+        hcloud_default_location: hil
+        hcloud_load_balancers:
+          - name: other-net-lb
+            load_balancer_type: lb11
+            network: other-net
+            network_ip: "10.0.1.11"
+
+    - name: Run the role with a subnetwork zone from an unknown location
+      block:
+        - name: Include hetzner-cloud role (expected to fail validation)
+          ansible.builtin.include_role:
+            name: ansible-role-hetzner-cloud
+          vars:
+            hcloud_default_location: mars1
+
+        - name: Role accepted the unknown location (UNEXPECTED)
+          ansible.builtin.set_fact:
+            zone_unknown_msg: ""
+      rescue:
+        - name: Record the validation error
+          ansible.builtin.set_fact:
+            zone_unknown_msg: "{{ ansible_failed_result.results | default([ansible_failed_result]) | map(attribute='msg', default='') | join(' ') }}"
+
+    - name: Run the role with a load balancer on a server's private address
+      block:
+        - name: Include hetzner-cloud role (expected to fail validation)
+          ansible.builtin.include_role:
+            name: ansible-role-hetzner-cloud
+          vars:
+            hcloud_load_balancers:
+              - name: api-lb
+                load_balancer_type: lb11
+                network: demo-net
+                network_ip: "10.0.1.11"
+
+        - name: Role accepted the colliding address (UNEXPECTED)
+          ansible.builtin.set_fact:
+            lb_collision_msg: ""
+      rescue:
+        - name: Record the validation error
+          ansible.builtin.set_fact:
+            lb_collision_msg: "{{ ansible_failed_result.results | default([ansible_failed_result]) | map(attribute='msg', default='') | join(' ') }}"
+
+    - name: Assert the unknown location and the colliding address were refused
+      ansible.builtin.assert:
+        that:
+          - "'mars1' in zone_unknown_msg and 'network_zone' in zone_unknown_msg"
+          - "'10.0.1.11' in lb_collision_msg and 'demo-cp-01' in lb_collision_msg"
+        fail_msg: >-
+          Validation accepted an invalid entry.
+          Unknown location: '{{ zone_unknown_msg }}'. LB address: '{{ lb_collision_msg }}'.
+        success_msg: "Zone follows a known location; unknown location and colliding LB address refused"

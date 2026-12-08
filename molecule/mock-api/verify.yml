@@ -505,6 +505,36 @@
           api-lb at 10.0.1.5, public interface disabled once, health checks set, tcp
           destination_port defaulted to listen_port, http left to Hetzner; second run unchanged
 
+    - name: Case - network zone and load balancer location from the default location, twice
+      ansible.builtin.include_tasks: tasks/run_case.yml
+      vars:
+        case:
+          name: location_defaults
+          playbook: location_defaults.yml
+          runs: 2
+
+    - name: Assert the subnet zone and load balancer location follow hel1
+      vars:
+        subnet_bodies: >-
+          {{ mock_bodies | selectattr('request', 'search', '/actions/add_subnet$')
+             | map(attribute='body') | list }}
+        lb_bodies: >-
+          {{ mock_bodies | selectattr('request', 'match', 'POST /load_balancers$')
+             | map(attribute='body') | list }}
+        lb: "{{ mock_state.load_balancers | selectattr('name', 'eq', 'zone-lb') | first | default({}) }}"
+      ansible.builtin.assert:
+        that:
+          - mock_case_runs.results | map(attribute='rc') | list == [0, 0]
+          - subnet_bodies | map(attribute='network_zone') | list == ['eu-central']
+          - lb_bodies | length == 1 and lb_bodies[0].network_zone is not defined
+          - lb.location.name == 'hel1'
+          - mock_case_runs.results[1].stdout_lines | last is search('changed=0')
+        fail_msg: >-
+          The subnet zone or load balancer location did not follow hcloud_default_location.
+          add_subnet bodies: {{ subnet_bodies }}. Load balancer bodies: {{ lb_bodies }}.
+          Outputs: {{ mock_case_runs.results | map(attribute='stdout_lines') | map('last') | list }}
+        success_msg: "subnet in eu-central and load balancer in hel1 from hcloud_default_location; second run unchanged"
+
     # The shipped dynamic inventory snippet, run through the real
     # hetzner.hcloud.hcloud plugin (it honours HCLOUD_ENDPOINT too).
     - name: Seed servers for the dynamic inventory snippet

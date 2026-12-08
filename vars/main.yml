@@ -21,3 +21,13 @@ _hcloud_resource_order:
   - floating_ips
   - volumes
   - load_balancers
+
+# Network zone of each Hetzner location, for subnetworks that leave out
+# network_zone (they get the zone of hcloud_default_location).
+_hcloud_network_zones:
+  fsn1: eu-central
+  nbg1: eu-central
+  hel1: eu-central
+  ash: us-east
+  hil: us-west
+  sin: ap-southeast
