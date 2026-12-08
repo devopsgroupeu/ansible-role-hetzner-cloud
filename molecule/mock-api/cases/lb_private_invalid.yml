@@ -1,7 +1,8 @@
 ---
 # Private load balancer settings Hetzner would refuse half-way through a run:
 # a fixed address or no public interface without a network, and no public
-# interface with a target that uses the public IP.
+# interface with a target that uses the public IP. A string "false" (from -e
+# or templated YAML) means false, the same as in the tasks.
 - name: Case - invalid private load balancers
   hosts: localhost
   connection: local
@@ -32,6 +33,13 @@
           - type: server
             server: cp-01
             use_private_ip: true
+      - name: string-false-lb
+        load_balancer_type: lb11
+        location: fsn1
+        disable_public_interface: "false"
+        targets:
+          - type: server
+            server: cp-01
 
   roles:
     - ansible-role-hetzner-cloud

@@ -236,9 +236,9 @@
       - item.name is defined and item.name | length > 0
       - (item.state | default(hcloud_state)) == 'absent' or item.load_balancer_type is defined
       - item.network | default('') | length > 0 or
-        (item.network_ip is not defined and not item.disable_public_interface | default(false))
+        (item.network_ip is not defined and not item.disable_public_interface | default(false) | bool)
       - >-
-        not item.disable_public_interface | default(false) or
+        not item.disable_public_interface | default(false) | bool or
         item.targets | default([]) | rejectattr('type', 'eq', 'ip')
         | map(attribute='use_private_ip', default=false) | reject | list | length == 0
     fail_msg: >-
