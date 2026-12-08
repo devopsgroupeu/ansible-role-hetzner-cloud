@@ -820,7 +820,11 @@ argument_specs:
               with one, so a new load balancer is public until the role has
               attached it to 'network' and disabled it in the same run.
               Requires 'network' and use_private_ip on server and
-              label_selector targets.
+              label_selector targets. An existing load balancer must already
+              be on 'network' and its existing targets must already use the
+              private IP; the role does not change 'use_private_ip' on a
+              target that exists, so remove and re-add those targets (or
+              recreate the load balancer) first.
           labels:
             type: dict
             required: false

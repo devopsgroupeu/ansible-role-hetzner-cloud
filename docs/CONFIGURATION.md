@@ -409,7 +409,7 @@ hcloud_load_balancers:
         use_private_ip: true
 ```
 
-Hetzner creates every load balancer with a public interface and refuses to disable it before the load balancer is on a network. On a new load balancer the role therefore attaches the network first and disables the public interface right after, in the same run. To make an existing public load balancer private, it must already be attached to `network`.
+Hetzner creates every load balancer with a public interface and refuses to disable it before the load balancer is on a network. On a new load balancer the role therefore attaches the network first and disables the public interface right after, in the same run. To make an existing public load balancer private, it must already be attached to `network`, and its existing targets must already use the private IP. The role disables the public interface before it reconciles targets and does not change `use_private_ip` on a target that already exists, so Hetzner refuses the change while a target still uses the public IP. Remove those targets and add them again with `use_private_ip: true` (or recreate the load balancer) first.
 
 | Sub-key | Type | Required | Description |
 |---|---|---|---|
