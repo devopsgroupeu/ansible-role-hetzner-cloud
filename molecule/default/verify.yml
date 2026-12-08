@@ -507,8 +507,9 @@
 
 # =============================================================================
 # Seventh play: the network zone follows hcloud_default_location when a
-# subnetwork leaves it out, and a load balancer may not take a private
-# address a server already uses on the same network.
+# subnetwork leaves it out (or leaves it empty), a load balancer must sit in
+# the network zone of its network, and it may not take a private address a
+# server already uses on the same network.
 # =============================================================================
 - name: Verify network zone defaults and load balancer address collisions
   hosts: all
@@ -526,11 +527,19 @@
         ip: "10.0.1.11"
 
   tasks:
-    - name: Run the role with a subnetwork zone from a known location
+    - name: Accept a known location, an empty zone and the same IP on another network
       ansible.builtin.include_role:
         name: ansible-role-hetzner-cloud
       vars:
         hcloud_default_location: hil
+        hcloud_subnetworks:
+          - network: demo-net
+            type: cloud
+            ip_range: "10.0.1.0/24"
+          - network: other-net
+            type: cloud
+            ip_range: "10.0.1.0/24"
+            network_zone:
         hcloud_load_balancers:
           - name: other-net-lb
             load_balancer_type: lb11
@@ -553,6 +562,31 @@
           ansible.builtin.set_fact:
             zone_unknown_msg: "{{ ansible_failed_result.results | default([ansible_failed_result]) | map(attribute='msg', default='') | join(' ') }}"
 
+    - name: Run the role with a load balancer outside the zone of its network
+      block:
+        - name: Include hetzner-cloud role (expected to fail validation)
+          ansible.builtin.include_role:
+            name: ansible-role-hetzner-cloud
+          vars:
+            hcloud_default_location: hil
+            hcloud_subnetworks:
+              - network: demo-net
+                type: cloud
+                ip_range: "10.0.1.0/24"
+                network_zone: eu-central
+            hcloud_load_balancers:
+              - name: zone-lb
+                load_balancer_type: lb11
+                network: demo-net
+
+        - name: Role accepted the load balancer zone (UNEXPECTED)
+          ansible.builtin.set_fact:
+            lb_zone_msg: ""
+      rescue:
+        - name: Record the validation error
+          ansible.builtin.set_fact:
+            lb_zone_msg: "{{ ansible_failed_result.results | default([ansible_failed_result]) | map(attribute='msg', default='') | join(' ') }}"
+
     - name: Run the role with a load balancer on a server's private address
       block:
         - name: Include hetzner-cloud role (expected to fail validation)
@@ -573,12 +607,14 @@
           ansible.builtin.set_fact:
             lb_collision_msg: "{{ ansible_failed_result.results | default([ansible_failed_result]) | map(attribute='msg', default='') | join(' ') }}"
 
-    - name: Assert the unknown location and the colliding address were refused
+    - name: Assert the unknown location, the zone mismatch and the colliding address were refused
       ansible.builtin.assert:
         that:
           - "'mars1' in zone_unknown_msg and 'network_zone' in zone_unknown_msg"
+          - "'zone-lb' in lb_zone_msg and 'us-west' in lb_zone_msg and 'eu-central' in lb_zone_msg"
           - "'10.0.1.11' in lb_collision_msg and 'demo-cp-01' in lb_collision_msg"
         fail_msg: >-
           Validation accepted an invalid entry.
-          Unknown location: '{{ zone_unknown_msg }}'. LB address: '{{ lb_collision_msg }}'.
-        success_msg: "Zone follows a known location; unknown location and colliding LB address refused"
+          Unknown location: '{{ zone_unknown_msg }}'. LB zone: '{{ lb_zone_msg }}'.
+          LB address: '{{ lb_collision_msg }}'.
+        success_msg: "Unknown location, LB outside its network zone (hil is us-west) and colliding LB address refused"

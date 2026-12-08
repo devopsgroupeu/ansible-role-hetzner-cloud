@@ -782,7 +782,8 @@ argument_specs:
             required: false
             description: >
               Location slug. Defaults to hcloud_default_location unless
-              network_zone is provided.
+              network_zone is provided. With network, it must be in the
+              network zone of that network's subnets.
           network_zone:
             type: str
             required: false

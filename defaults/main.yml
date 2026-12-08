@@ -206,8 +206,9 @@ hcloud_volumes: []
 # ── Load balancers ────────────────────────────────────────────────────────────
 # Managed load balancers (alternative to a self-hosted load balancer). Off by default.
 # Required per-item: name, load_balancer_type. location defaults to
-# hcloud_default_location unless network_zone is set. network_ip must not be
-# the ip of an hcloud_server_networks entry on the same network.
+# hcloud_default_location unless network_zone is set; it must be in the
+# network zone of the subnets of 'network'. network_ip must not be the ip of
+# an hcloud_server_networks entry on the same network.
 # hcloud_load_balancers:
 #   - name: api-lb
 #     load_balancer_type: lb11

@@ -25,8 +25,8 @@
     load_balancer_type: "{{ hcloud_lb_item.load_balancer_type | default(omit) }}"
     # Without location or network_zone the LB goes to hcloud_default_location.
     location: >-
-      {{ hcloud_lb_item.location | default(omit if hcloud_lb_item.network_zone is defined else hcloud_default_location) }}
-    network_zone: "{{ hcloud_lb_item.network_zone | default(omit) }}"
+      {{ hcloud_lb_item.location | default(omit if (hcloud_lb_item.network_zone | default('', true)) else hcloud_default_location, true) }}
+    network_zone: "{{ hcloud_lb_item.network_zone | default(omit, true) }}"
     algorithm: "{{ hcloud_lb_item.algorithm | default(omit) }}"
     delete_protection: "{{ hcloud_lb_item.delete_protection | default(omit) }}"
     disable_public_interface: "{{ hcloud_lb_item.disable_public_interface | default(false) }}"

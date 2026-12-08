@@ -415,7 +415,7 @@ Hetzner creates every load balancer with a public interface and refuses to disab
 |---|---|---|---|
 | `name` | str | Yes | Load balancer name. |
 | `load_balancer_type` | str | No | Type slug (e.g. `lb11`). Required when `state: present`. |
-| `location` | str | No | Location slug. Defaults to `hcloud_default_location` unless `network_zone` is given. |
+| `location` | str | No | Location slug. Defaults to `hcloud_default_location` unless `network_zone` is given. With `network`, it must be in the network zone of that network's `hcloud_subnetworks` entries; validation refuses a mismatch. |
 | `network_zone` | str | No | Network zone slug (e.g. `eu-central`). Alternative to `location` for placing the load balancer. |
 | `algorithm` | str | No | Load balancing algorithm: `round_robin` (default) or `least_connections`. |
 | `delete_protection` | bool | No | Prevent accidental deletion of this load balancer. |
