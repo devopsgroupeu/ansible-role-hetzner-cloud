@@ -44,7 +44,7 @@ An empty token aborts the role with a clear error when `hcloud_provision: true`.
 | `hcloud_state` | str | `present` | No | Global default state for all resources. `present` or `absent`. Per-resource `state:` overrides this. |
 | `hcloud_allow_teardown` | bool | `false` | No | Hard guard against accidental destruction. Any resource with `state: absent` aborts unless this is `true`. Pass as `-e hcloud_allow_teardown=true` on CLI. |
 | `hcloud_no_log` | bool | `true` | No | Suppress task output that may contain the API token or cloud-init join tokens. Set `false` temporarily for debugging. |
-| `hcloud_default_location` | str | `fsn1` | No | Fallback Hetzner Cloud location slug for servers, primary IPs and load balancers when not specified per-resource. Subnetworks without `network_zone` get its network zone. |
+| `hcloud_default_location` | str | `nbg1` | No | Fallback Hetzner Cloud location slug for servers, primary IPs and load balancers when not specified per-resource. Subnetworks without `network_zone` get its network zone. Server types sold differ per location and change over time; check the Hetzner Console. |
 | `hcloud_default_image` | str | `debian-12` | No | Fallback OS image for servers when not specified per-resource. |
 | `hcloud_managed_label_key` | str | `managed-by` | No | Label key stamped on every created resource to identify what this role owns and enable dynamic inventory grouping. |
 | `hcloud_managed_label_value` | str | `ansible-hetzner-cloud` | No | Label value paired with `hcloud_managed_label_key` on all created resources. |
@@ -212,7 +212,7 @@ hcloud_servers:
   - name: cp-01
     server_type: cx33
     image: debian-12
-    location: fsn1
+    location: nbg1
     ssh_keys:
       - ops-key
     firewalls:
@@ -287,7 +287,7 @@ Pre-created stable public IPs that survive server rebuild/deletion.
 hcloud_primary_ips:
   - name: cp-01-ipv4
     type: ipv4
-    location: fsn1
+    location: nbg1
     auto_delete: false
     state: present
 ```
@@ -313,7 +313,7 @@ Location-scoped floating IPs, e.g. the HA VIP managed by an external load balanc
 hcloud_floating_ips:
   - name: ingress-vip
     type: ipv4
-    home_location: fsn1
+    home_location: nbg1
     labels:
       role: vip
       cluster: prod
@@ -342,7 +342,7 @@ Persistent block storage volumes.
 hcloud_volumes:
   - name: vault-data
     size: 20
-    location: fsn1
+    location: nbg1
     format: ext4
     automount: false
     state: present
@@ -370,7 +370,7 @@ Managed load balancers - an alternative to a self-hosted load balancer. Off by d
 hcloud_load_balancers:
   - name: api-lb
     load_balancer_type: lb11
-    location: fsn1
+    location: nbg1
     network: prod-net
     labels:
       cluster: prod
@@ -391,7 +391,7 @@ A private API load balancer, reachable only on the private network at a fixed ad
 hcloud_load_balancers:
   - name: api-lb
     load_balancer_type: lb11
-    location: fsn1
+    location: nbg1
     network: prod-net
     network_ip: "10.0.1.5"
     disable_public_interface: true

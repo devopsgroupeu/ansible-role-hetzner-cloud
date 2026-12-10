@@ -121,7 +121,7 @@ All tunables are prefixed `hcloud_*`. Full documented defaults are in [`defaults
 | `hcloud_state` | str | `present` | Global default state (`present`\|`absent`) |
 | `hcloud_allow_teardown` | bool | `false` | Hard guard - must be `true` to allow any `state: absent` |
 | `hcloud_no_log` | bool | `true` | Suppress sensitive output; set `false` for debugging only |
-| `hcloud_default_location` | str | `fsn1` | Fallback location slug for servers, IPs and load balancers; subnetworks without `network_zone` get its zone |
+| `hcloud_default_location` | str | `nbg1` | Fallback location slug for servers, IPs and load balancers; subnetworks without `network_zone` get its zone. Server types sold differ per location and change over time; check the Hetzner Console |
 | `hcloud_default_image` | str | `debian-12` | Fallback OS image for servers |
 | `hcloud_managed_label_key` | str | `managed-by` | Label key stamped on every created resource |
 | `hcloud_managed_label_value` | str | `ansible-hetzner-cloud` | Label value paired with the managed-by key |
