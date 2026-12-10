@@ -14,7 +14,7 @@
   hetzner.hcloud.subnetwork:
     network: "{{ item.network }}"
     type: "{{ item.type }}"
-    network_zone: "{{ item.network_zone }}"
+    network_zone: "{{ item.network_zone | default(_hcloud_network_zones[hcloud_default_location], true) }}"
     ip_range: "{{ item.ip_range }}"
     vswitch_id: "{{ item.vswitch_id | default(omit) }}"
     state: "{{ item.state | default(hcloud_state) }}"

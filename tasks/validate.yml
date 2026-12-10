@@ -10,7 +10,9 @@
 #   3. Teardown guard - abort if any resource targets absent without explicit flag
 #   4. Required fields per resource list
 #   5. Firewall 'server' bindings agree with the server's 'firewalls' list
-#   6. Inventory output prerequisites
+#   6. Load balancer in the network zone of its network's subnets
+#   7. Load balancer network_ip not already used by a server
+#   8. Inventory output prerequisites
 # =============================================================================
 
 - name: Assert API token is present
@@ -92,10 +94,12 @@
       - item.network is defined and item.network | length > 0
       - item.ip_range is defined and item.ip_range | length > 0
       - item.type is defined and item.type | length > 0
-      - item.network_zone is defined and item.network_zone | length > 0
+      - item.network_zone | default('', true) | length > 0 or hcloud_default_location in _hcloud_network_zones
     fail_msg: >-
-      Subnetwork entry invalid: 'network', 'ip_range', 'type', and
-      'network_zone' are all required. Entry: {{ item | to_json }}
+      Subnetwork entry invalid: 'network', 'ip_range' and 'type' are
+      required; 'network_zone' is required when hcloud_default_location
+      '{{ hcloud_default_location }}' is not one of
+      {{ _hcloud_network_zones.keys() | join(', ') }}. Entry: {{ item | to_json }}
     success_msg: "Subnetwork in '{{ item.network }}' validated"
   loop: "{{ hcloud_subnetworks }}"
   loop_control:
@@ -235,14 +239,83 @@
     that:
       - item.name is defined and item.name | length > 0
       - (item.state | default(hcloud_state)) == 'absent' or item.load_balancer_type is defined
+      - item.network | default('') | length > 0 or
+        (item.network_ip is not defined and not item.disable_public_interface | default(false) | bool)
+      - >-
+        not item.disable_public_interface | default(false) | bool or
+        item.targets | default([]) | rejectattr('type', 'eq', 'ip')
+        | map(attribute='use_private_ip', default=false) | reject | list | length == 0
     fail_msg: >-
       Load balancer entry invalid: 'name' is required; 'load_balancer_type' is
-      required when state=present. Entry: {{ item | to_json }}
+      required when state=present; 'network_ip' and 'disable_public_interface'
+      need 'network'; with 'disable_public_interface' every server and
+      label_selector target needs 'use_private_ip: true'.
+      Entry: {{ item | to_json }}
     success_msg: "Load balancer '{{ item.name }}' validated"
   loop: "{{ hcloud_load_balancers }}"
   loop_control:
     label: "{{ item.name | default('UNNAMED') }}"
   when: hcloud_load_balancers | length > 0
+
+# Hetzner attaches a load balancer only to a subnet in its own network zone,
+# and fails after the load balancer is created. location and network_zone
+# both default (to hcloud_default_location and its zone), so a mismatch is
+# easy to miss. Skipped when the load balancer location is not a known one.
+- name: Refuse a load balancer outside the network zone of its network
+  ansible.builtin.assert:
+    that:
+      - _hcloud_lb_subnet_zones | reject('eq', _hcloud_lb_zone) | list | length == 0
+    fail_msg: >-
+      Load balancer '{{ item.name }}' is placed in network zone
+      '{{ _hcloud_lb_zone }}', but network '{{ item.network }}' has subnets in
+      '{{ _hcloud_lb_subnet_zones | unique | join(', ') }}'. Set 'location' or
+      'network_zone' on the load balancer, or 'network_zone' on the
+      subnetwork, so they match.
+    success_msg: "Load balancer '{{ item.name }}' is in the network zone of '{{ item.network }}'"
+  vars:
+    _hcloud_lb_zone: >-
+      {{ item.network_zone | default(_hcloud_network_zones[item.location | default(hcloud_default_location, true)]
+         | default(''), true) }}
+    _hcloud_lb_subnets: >-
+      {{ hcloud_subnetworks | selectattr('network', 'defined') | selectattr('network', 'eq', item.network) | list }}
+    # Present subnets only: a subnet set to absent may sit in another zone.
+    _hcloud_lb_subnet_zones: >-
+      {{ (((_hcloud_lb_subnets | rejectattr('state', 'defined') | list) if hcloud_state == 'present' else [])
+          + (_hcloud_lb_subnets | selectattr('state', 'defined') | selectattr('state', 'eq', 'present') | list))
+         | map(attribute='network_zone', default='')
+         | map('default', _hcloud_network_zones[hcloud_default_location] | default(''), true) | list }}
+  loop: "{{ hcloud_load_balancers }}"
+  loop_control:
+    label: "{{ item.name | default('UNNAMED') }}"
+  when:
+    - item.network | default('', true) | length > 0
+    - (item.state | default(hcloud_state)) == 'present'
+    - _hcloud_lb_zone | length > 0
+
+# Hetzner refuses to attach a load balancer at an address a server already
+# holds on that network, after the load balancer is created. An attachment
+# set to absent still counts: the absent phase runs after the load balancers.
+- name: Refuse a load balancer address that a server uses
+  ansible.builtin.assert:
+    that:
+      - _hcloud_lb_ip_owner | length == 0
+    fail_msg: >-
+      Load balancer '{{ item.name }}' has network_ip {{ item.network_ip }},
+      which server '{{ _hcloud_lb_ip_owner | join(', ') }}' already uses on
+      network '{{ item.network }}'. Give the load balancer another address.
+    success_msg: "Load balancer '{{ item.name }}' address is free"
+  vars:
+    _hcloud_lb_ip_owner: >-
+      {{ hcloud_server_networks
+         | selectattr('network', 'eq', item.network)
+         | selectattr('ip', 'defined') | selectattr('ip', 'eq', item.network_ip)
+         | map(attribute='server') | list }}
+  loop: "{{ hcloud_load_balancers }}"
+  loop_control:
+    label: "{{ item.name | default('UNNAMED') }}"
+  when:
+    - item.network_ip is defined and item.network is defined
+    - (item.state | default(hcloud_state)) == 'present'
 
 - name: Validate inventory output prerequisites
   ansible.builtin.assert:

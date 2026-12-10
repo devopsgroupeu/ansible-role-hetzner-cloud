@@ -7,39 +7,65 @@
 # Steps:
 #   1. Ensure the load balancer resource exists (or is absent).
 #   2. Optionally attach to a private network (when hcloud_lb_item.network set).
-#   3. Configure each service (protocol / port mapping).
-#   4. Register each target (server, label_selector, or ip).
-# Steps 2-4 are skipped for an absent LB: deleting the LB removes its network
+#   3. Disable the public interface of a new private LB (see below).
+#   4. Configure each service (protocol / port mapping, health check).
+#   5. Register each target (server, label_selector, or ip).
+# Steps 2-5 are skipped for an absent LB: deleting the LB removes its network
 # attachment, services and targets, and they would fail on a missing LB.
+#
+# disable_public_interface: the load_balancer module applies it to an
+# existing LB but ignores it on create, and Hetzner refuses it until the LB
+# is on a network. So step 1 keeps an existing LB as configured, and step 3
+# disables it on a new LB right after the network attach.
 # =============================================================================
 
 - name: Manage load balancer resource - {{ hcloud_lb_item.name }}
   hetzner.hcloud.load_balancer:
     name: "{{ hcloud_lb_item.name }}"
     load_balancer_type: "{{ hcloud_lb_item.load_balancer_type | default(omit) }}"
-    location: "{{ hcloud_lb_item.location | default(omit) }}"
-    network_zone: "{{ hcloud_lb_item.network_zone | default(omit) }}"
+    # Without location or network_zone the LB goes to hcloud_default_location.
+    location: >-
+      {{ hcloud_lb_item.location | default(omit if (hcloud_lb_item.network_zone | default('', true)) else hcloud_default_location, true) }}
+    network_zone: "{{ hcloud_lb_item.network_zone | default(omit, true) }}"
     algorithm: "{{ hcloud_lb_item.algorithm | default(omit) }}"
     delete_protection: "{{ hcloud_lb_item.delete_protection | default(omit) }}"
+    disable_public_interface: "{{ hcloud_lb_item.disable_public_interface | default(false) }}"
     labels: "{{ {hcloud_managed_label_key: hcloud_managed_label_value} | combine(hcloud_lb_item.labels | default({})) }}"
     state: "{{ hcloud_lb_item.state | default(hcloud_state) }}"
+  register: _hcloud_lb_result
 
 - name: Attach load balancer to private network - {{ hcloud_lb_item.name }}
   hetzner.hcloud.load_balancer_network:
     load_balancer: "{{ hcloud_lb_item.name }}"
     network: "{{ hcloud_lb_item.network }}"
+    ip: "{{ hcloud_lb_item.network_ip | default(omit) }}"
     state: "{{ hcloud_lb_item.state | default(hcloud_state) }}"
   when:
     - (hcloud_lb_item.state | default(hcloud_state)) != 'absent'
     - hcloud_lb_item.network is defined and hcloud_lb_item.network | length > 0
+
+# Skipped in check mode for a new LB: the module returns no LB to inspect.
+- name: Disable public interface of new load balancer - {{ hcloud_lb_item.name }}
+  hetzner.hcloud.load_balancer:
+    name: "{{ hcloud_lb_item.name }}"
+    algorithm: "{{ hcloud_lb_item.algorithm | default(omit) }}"
+    disable_public_interface: true
+    state: present
+  when:
+    - (hcloud_lb_item.state | default(hcloud_state)) != 'absent'
+    - hcloud_lb_item.disable_public_interface | default(false) | bool
+    - not (_hcloud_lb_result.hcloud_load_balancer.disable_public_interface | default(true))
 
 - name: Configure load balancer services - {{ hcloud_lb_item.name }}
   hetzner.hcloud.load_balancer_service:
     load_balancer: "{{ hcloud_lb_item.name }}"
     protocol: "{{ svc_item.protocol }}"
     listen_port: "{{ svc_item.listen_port }}"
-    destination_port: "{{ svc_item.destination_port | default(omit) }}"
+    # The module requires it for tcp; http and https keep Hetzner's default.
+    destination_port: >-
+      {{ svc_item.destination_port | default(svc_item.listen_port if svc_item.protocol == 'tcp' else omit) }}
     proxyprotocol: "{{ svc_item.proxyprotocol | default(omit) }}"
+    health_check: "{{ svc_item.health_check | default(omit) }}"
     state: "{{ svc_item.state | default(hcloud_lb_item.state | default(hcloud_state)) }}"
   loop: "{{ hcloud_lb_item.services | default([]) }}"
   loop_control:

@@ -40,7 +40,10 @@
         ansible-galaxy collection install -r requirements.yml
     success_msg: "hetzner.hcloud {{ _hcloud_collection_version }} is supported"
   vars:
-    _hcloud_collection_min: "6.9.0"
+    # Service health checks are idempotent only from 7.1.0 on.
+    _hcloud_collection_min: >-
+      {{ '7.1.0' if (hcloud_load_balancers | map(attribute='services', default=[]) | flatten
+                     | selectattr('health_check', 'defined') | list) else '6.9.0' }}
     _hcloud_collection_max: "8.0.0"
     _hcloud_collection_version: >-
       {{ ((_hcloud_collection_check.stdout | default('{}', true) | from_json).values()

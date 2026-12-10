@@ -72,8 +72,9 @@ argument_specs:
         required: false
         default: fsn1
         description: >
-          Fallback Hetzner Cloud location slug for servers and primary IPs
-          when not specified per-resource (e.g. fsn1, nbg1, hel1, ash, hil).
+          Fallback Hetzner Cloud location slug for servers, primary IPs and
+          load balancers when not specified per-resource (e.g. fsn1, nbg1,
+          hel1, ash, hil). Subnetworks without network_zone get its zone.
 
       hcloud_default_image:
         type: str
@@ -229,8 +230,11 @@ argument_specs:
               2027-04-15); use 'cloud', which is functionally equivalent.
           network_zone:
             type: str
-            required: true
-            description: Network zone (e.g. eu-central).
+            required: false
+            description: >
+              Network zone (e.g. eu-central). Defaults to the zone of
+              hcloud_default_location (fsn1, nbg1, hel1: eu-central; ash:
+              us-east; hil: us-west; sin: ap-southeast).
           ip_range:
             type: str
             required: true
@@ -777,8 +781,9 @@ argument_specs:
             type: str
             required: false
             description: >
-              Location slug. Required when state=present unless network_zone
-              is provided.
+              Location slug. Defaults to hcloud_default_location unless
+              network_zone is provided. With network, it must be in the
+              network zone of that network's subnets.
           network_zone:
             type: str
             required: false
@@ -803,6 +808,30 @@ argument_specs:
             description: >
               Private network name to attach the load balancer to for private
               IP routing.
+          network_ip:
+            type: str
+            required: false
+            description: >
+              Fixed address of the load balancer on 'network'. Set at attach
+              time; changing it later does not move an attached load balancer.
+              Hetzner picks a free address when omitted. Requires 'network';
+              refused when an hcloud_server_networks entry on that network
+              has the same ip.
+          disable_public_interface:
+            type: bool
+            required: false
+            default: false
+            description: >
+              Run the load balancer without a public interface, so it is
+              reachable only on 'network'. Hetzner creates every load balancer
+              with one, so a new load balancer is public until the role has
+              attached it to 'network' and disabled it in the same run.
+              Requires 'network' and use_private_ip on server and
+              label_selector targets. An existing load balancer must already
+              be on 'network' and its existing targets must already use the
+              private IP; the role does not change 'use_private_ip' on a
+              target that exists, so remove and re-add those targets (or
+              recreate the load balancer) first.
           labels:
             type: dict
             required: false
@@ -834,11 +863,51 @@ argument_specs:
                 required: false
                 description: >
                   Port traffic is forwarded to on targets. Defaults to
-                  listen_port when omitted.
+                  listen_port for tcp; http and https keep Hetzner's default.
               proxyprotocol:
                 type: bool
                 required: false
                 description: Whether to enable PROXY protocol to targets.
+              health_check:
+                type: dict
+                required: false
+                description: >
+                  Health check of the targets, passed to
+                  hetzner.hcloud.load_balancer_service. Hetzner uses its own
+                  defaults when omitted. Needs hetzner.hcloud >= 7.1.0 (older
+                  versions re-send it on every run and send unset fields as
+                  null); preflight enforces this.
+                options:
+                  protocol:
+                    type: str
+                    required: true
+                    choices:
+                      - tcp
+                      - http
+                      - https
+                    description: Health check protocol.
+                  port:
+                    type: int
+                    required: true
+                    description: Port the health check connects to on targets.
+                  interval:
+                    type: int
+                    required: false
+                    description: Seconds between checks.
+                  timeout:
+                    type: int
+                    required: false
+                    description: Seconds before a check fails.
+                  retries:
+                    type: int
+                    required: false
+                    description: Failed checks before a target is unhealthy.
+                  http:
+                    type: dict
+                    required: false
+                    description: >
+                      domain, path, response, status_codes and tls for http
+                      and https checks, as in the module.
               state:
                 type: str
                 required: false

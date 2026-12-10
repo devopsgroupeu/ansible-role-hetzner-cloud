@@ -3,10 +3,12 @@
 
 Only what the role's modules call is modelled, with the conflict rules that
 matter for ordering (assigned IPs and in-use firewalls cannot be deleted, a
-Primary IP can only be unassigned from a powered-off server).
+Primary IP can only be unassigned from a powered-off server, a load
+balancer's public interface can only be disabled once it is on a network).
 Every request is logged; the test harness reads and resets state through:
 
-  GET  /__mock/log    -> {"requests": ["METHOD /path?query", ...]}
+  GET  /__mock/log    -> {"requests": ["METHOD /path?query", ...],
+                          "bodies": [{"request": "METHOD /path", "body": {...}}, ...]}
   GET  /__mock/state  -> {"<collection>": [{...}, ...]}
   POST /__mock/reset  -> body {"seed": {"<collection>": [{...}, ...]}}
 
@@ -50,7 +52,7 @@ SINGULAR = {"ssh_keys": "ssh_key", "networks": "network", "firewalls": "firewall
             "primary_ips": "primary_ip", "floating_ips": "floating_ip",
             "volumes": "volume", "load_balancers": "load_balancer"}
 
-STATE = {"next_id": 100, "log": [], "res": {k: [] for k in SINGULAR}}
+STATE = {"next_id": 100, "log": [], "bodies": [], "res": {k: [] for k in SINGULAR}}
 
 
 def new_id():
@@ -168,7 +170,13 @@ def lb_service(svc):
             "proxyprotocol": False, "http": None,
             "health_check": {"protocol": "tcp", "port": port, "interval": 15,
                              "timeout": 10, "retries": 3, "http": None}}
-    full.update(svc)
+    # Like Hetzner, fields left out of the health check keep their defaults.
+    full.update(svc, health_check=dict(full["health_check"], **(svc.get("health_check") or {})))
+    # Like Hetzner, http and https services always carry an http block.
+    if full["protocol"] in ("http", "https"):
+        full["http"] = dict({"cookie_name": "HCLBSTICKY", "cookie_lifetime": 300, "certificates": [],
+                             "redirect_http": False, "sticky_sessions": False, "timeout_idle": 60},
+                            **(svc.get("http") or {}))
     return full
 
 
@@ -239,6 +247,17 @@ def run_action(col, obj, name, body):
         obj["services"] = [s for s in obj["services"] if s.get("listen_port") != body.get("listen_port")]
     elif col == "load_balancers" and name == "add_target":
         obj["targets"].append(body)
+    elif col == "load_balancers" and name == "disable_public_interface":
+        # Hetzner's call-specific errors for this action.
+        if not obj["private_net"]:
+            return 422, {"error": {"code": "load_balancer_not_attached_to_network",
+                                   "message": "not attached to a network", "details": {}}}
+        if any(t.get("type") != "ip" and not t.get("use_private_ip") for t in obj["targets"]):
+            return 422, {"error": {"code": "targets_without_use_private_ip",
+                                   "message": "targets use the public IP", "details": {}}}
+        obj["public_net"]["enabled"] = False
+    elif col == "load_balancers" and name == "enable_public_interface":
+        obj["public_net"]["enabled"] = True
     return 201, {"action": action(name)}
 
 
@@ -295,14 +314,17 @@ class Handler(BaseHTTPRequestHandler):
             if parts[1] == "reset":
                 STATE["res"] = {k: [] for k in SINGULAR}
                 STATE["log"] = []
+                STATE["bodies"] = []
                 for col, items in (body.get("seed") or {}).items():
                     for item in items:
                         STATE["res"][col].append(build(col, item))
                 return self.send(200, {"ok": True})
             if parts[1] == "state":
                 return self.send(200, STATE["res"])
-            return self.send(200, {"requests": STATE["log"]})
+            return self.send(200, {"requests": STATE["log"], "bodies": STATE["bodies"]})
         STATE["log"].append("%s %s" % (method, self.path))
+        if length:
+            STATE["bodies"].append({"request": "%s %s" % (method, url.path), "body": body})
         col = parts[0]
         meta = {"pagination": {"page": 1, "per_page": 50, "previous_page": None,
                                "next_page": None, "last_page": 1, "total_entries": 0}}

@@ -44,7 +44,7 @@ An empty token aborts the role with a clear error when `hcloud_provision: true`.
 | `hcloud_state` | str | `present` | No | Global default state for all resources. `present` or `absent`. Per-resource `state:` overrides this. |
 | `hcloud_allow_teardown` | bool | `false` | No | Hard guard against accidental destruction. Any resource with `state: absent` aborts unless this is `true`. Pass as `-e hcloud_allow_teardown=true` on CLI. |
 | `hcloud_no_log` | bool | `true` | No | Suppress task output that may contain the API token or cloud-init join tokens. Set `false` temporarily for debugging. |
-| `hcloud_default_location` | str | `fsn1` | No | Fallback Hetzner Cloud location slug for servers and primary IPs when not specified per-resource. |
+| `hcloud_default_location` | str | `fsn1` | No | Fallback Hetzner Cloud location slug for servers, primary IPs and load balancers when not specified per-resource. Subnetworks without `network_zone` get its network zone. |
 | `hcloud_default_image` | str | `debian-12` | No | Fallback OS image for servers when not specified per-resource. |
 | `hcloud_managed_label_key` | str | `managed-by` | No | Label key stamped on every created resource to identify what this role owns and enable dynamic inventory grouping. |
 | `hcloud_managed_label_value` | str | `ansible-hetzner-cloud` | No | Label value paired with `hcloud_managed_label_key` on all created resources. |
@@ -117,7 +117,7 @@ hcloud_subnetworks:
 |---|---|---|---|
 | `network` | str | Yes | Parent network name. |
 | `type` | str | Yes | Subnet type: `cloud`, `server`, or `vswitch`. `server` is deprecated by Hetzner (removed 2027-04-15); use `cloud`, which is functionally equivalent. |
-| `network_zone` | str | Yes | Network zone (e.g. `eu-central`). |
+| `network_zone` | str | No | Network zone (e.g. `eu-central`). Defaults to the zone of `hcloud_default_location`: `eu-central` for `fsn1`, `nbg1` and `hel1`, `us-east` for `ash`, `us-west` for `hil`, `ap-southeast` for `sin`. Required for any other location. |
 | `ip_range` | str | Yes | CIDR block for this subnet. |
 | `vswitch_id` | int | No | vSwitch ID (required when `type: vswitch`). |
 | `state` | str | No | Per-resource state override. |
@@ -384,16 +384,45 @@ hcloud_load_balancers:
     state: present
 ```
 
+A private API load balancer, reachable only on the private network at a fixed address, with health checks:
+
+```yaml
+hcloud_load_balancers:
+  - name: api-lb
+    load_balancer_type: lb11
+    location: fsn1
+    network: prod-net
+    network_ip: "10.0.1.5"
+    disable_public_interface: true
+    services:
+      - protocol: tcp
+        listen_port: 6443
+        health_check:
+          protocol: tcp
+          port: 6443
+          interval: 5
+          timeout: 3
+          retries: 2
+    targets:
+      - type: label_selector
+        label_selector: "role=control-plane"
+        use_private_ip: true
+```
+
+Hetzner creates every load balancer with a public interface and refuses to disable it before the load balancer is on a network. On a new load balancer the role therefore attaches the network first and disables the public interface right after, in the same run. To make an existing public load balancer private, it must already be attached to `network`, and its existing targets must already use the private IP. The role disables the public interface before it reconciles targets and does not change `use_private_ip` on a target that already exists, so Hetzner refuses the change while a target still uses the public IP. Remove those targets and add them again with `use_private_ip: true` (or recreate the load balancer) first.
+
 | Sub-key | Type | Required | Description |
 |---|---|---|---|
 | `name` | str | Yes | Load balancer name. |
 | `load_balancer_type` | str | No | Type slug (e.g. `lb11`). Required when `state: present`. |
-| `location` | str | No | Location slug. Required when `state: present` unless `network_zone` is given. |
+| `location` | str | No | Location slug. Defaults to `hcloud_default_location` unless `network_zone` is given. With `network`, it must be in the network zone of that network's `hcloud_subnetworks` entries; validation refuses a mismatch. |
 | `network_zone` | str | No | Network zone slug (e.g. `eu-central`). Alternative to `location` for placing the load balancer. |
 | `algorithm` | str | No | Load balancing algorithm: `round_robin` (default) or `least_connections`. |
 | `delete_protection` | bool | No | Prevent accidental deletion of this load balancer. |
 | `network` | str | No | Private network name to attach the load balancer to for private IP routing. |
+| `network_ip` | str | No | Fixed address on `network`. Set when the load balancer is attached; changing it later does not move it. Hetzner picks a free address when omitted. Requires `network`. Refused when an `hcloud_server_networks` entry on the same network has this `ip`. |
+| `disable_public_interface` | bool | No | `true` runs the load balancer without a public interface (default `false`). Requires `network` and `use_private_ip: true` on every `server` and `label_selector` target. |
 | `labels` | dict | No | Arbitrary key/value labels. |
-| `services` | list[dict] | No | Service definitions (protocol, listen_port, destination_port). Each becomes a `load_balancer_service` task. |
+| `services` | list[dict] | No | Service definitions (protocol, listen_port, destination_port, proxyprotocol, health_check). For `tcp`, `destination_port` defaults to `listen_port`. `health_check` takes `protocol` and `port` (both required), `interval`, `timeout`, `retries` and `http`, as in `hetzner.hcloud.load_balancer_service`; Hetzner's defaults apply when it is omitted. Health checks need `hetzner.hcloud >= 7.1.0`. Each service becomes a `load_balancer_service` task. |
 | `targets` | list[dict] | No | Target definitions (type, label_selector/server, use_private_ip). Each becomes a `load_balancer_target` task. |
 | `state` | str | No | Per-resource state override. |

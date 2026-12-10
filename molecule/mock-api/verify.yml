@@ -386,6 +386,52 @@
           Output: {{ mock_case_runs.results[0].stdout_lines | default([]) | last }}
         success_msg: "Preflight refused hetzner.hcloud 8.0.0"
 
+    - name: Case - invalid private load balancers
+      ansible.builtin.include_tasks: tasks/run_case.yml
+      vars:
+        case:
+          name: lb_private_invalid
+          playbook: lb_private_invalid.yml
+
+    - name: Assert validation refused both invalid entries before any API call
+      vars:
+        out: "{{ mock_case_runs.results[0].stdout ~ mock_case_runs.results[0].stderr }}"
+      ansible.builtin.assert:
+        that:
+          - mock_case_runs.results[0].rc != 0
+          - out is search('failed. .localhost. .item=no-net-lb.')
+          - out is search('failed. .localhost. .item=public-target-lb.')
+          - out is not search('failed. .localhost. .item=valid-lb.')
+          - out is not search('failed. .localhost. .item=string-false-lb.')
+          - mock_requests | length == 0
+        fail_msg: >-
+          Validation let an invalid private load balancer through or called the API.
+          Requests: {{ mock_requests }}
+          Output: {{ mock_case_runs.results[0].stdout_lines | default([]) }}
+        success_msg: "no-net-lb and public-target-lb refused, valid-lb and string-false-lb accepted, no API call"
+
+    - name: Case - health checks with hetzner.hcloud 7.0.1
+      ansible.builtin.include_tasks: tasks/run_case.yml
+      vars:
+        case:
+          name: preflight_health_check
+          playbook: lb_private_api.yml
+          env:
+            PATH: "{{ playbook_dir }}/files/fake-galaxy:{{ lookup('ansible.builtin.env', 'PATH') }}"
+            FAKE_HCLOUD_VERSION: "7.0.1"
+
+    - name: Assert preflight refused health checks before 7.1.0 before any API call
+      ansible.builtin.assert:
+        that:
+          - mock_case_runs.results[0].rc != 0
+          - (mock_case_runs.results[0].stdout ~ mock_case_runs.results[0].stderr) is search('hetzner.hcloud 7.0.1 found; this role needs >=7.1.0')
+          - mock_requests | length == 0
+        fail_msg: >-
+          Preflight accepted health checks on hetzner.hcloud 7.0.1 or called the API.
+          Requests: {{ mock_requests }}
+          Output: {{ mock_case_runs.results[0].stdout_lines | default([]) | last }}
+        success_msg: "Preflight refused health checks on hetzner.hcloud 7.0.1"
+
     - name: Case - server pass-through options, twice
       ansible.builtin.include_tasks: tasks/run_case.yml
       vars:
@@ -415,6 +461,79 @@
           Servers: {{ mock_state.servers }}
           Outputs: {{ mock_case_runs.results | map(attribute='stdout_lines') | map('last') | list }}
         success_msg: "private_networks, ipv4 Primary IP and protection applied; second run unchanged"
+
+    - name: Case - private API load balancer, twice
+      ansible.builtin.include_tasks: tasks/run_case.yml
+      vars:
+        case:
+          name: lb_private_api
+          playbook: lb_private_api.yml
+          runs: 2
+
+    - name: Assert the load balancer is private at its fixed address
+      vars:
+        net: "{{ mock_state.networks | selectattr('name', 'eq', 'k8s-net') | first | default({}) }}"
+        lb: "{{ mock_state.load_balancers | selectattr('name', 'eq', 'api-lb') | first | default({}) }}"
+        checks: "{{ lb.services | default([]) | items2dict(key_name='listen_port', value_name='health_check') }}"
+        added: >-
+          {{ mock_bodies | selectattr('request', 'search', '/actions/add_service$')
+             | map(attribute='body') | selectattr('protocol', 'eq', 'tcp')
+             | items2dict(key_name='listen_port', value_name='destination_port') }}
+        http_added: >-
+          {{ mock_bodies | selectattr('request', 'search', '/actions/add_service$')
+             | map(attribute='body') | selectattr('listen_port', 'eq', 8080) | list }}
+      ansible.builtin.assert:
+        that:
+          - mock_case_runs.results | map(attribute='rc') | list == [0, 0]
+          - >-
+            lb.private_net == [{'network': net.id, 'ip': '10.0.1.5'}]
+          - lb.public_net.enabled is false
+          - mock_requests | select('search', '/actions/disable_public_interface') | list | length == 1
+          - mock_requests | select('search', '/actions/enable_public_interface') | list | length == 0
+          - checks[6443].protocol == 'tcp' and checks[6443].port == 6443
+          - "[checks[6443].interval, checks[6443].timeout, checks[6443].retries] == [5, 3, 2]"
+          - checks[9345].protocol == 'tcp' and checks[9345].port == 9345
+          - added[6443] == 6443 and added[9345] == 9345
+          - http_added | length == 1 and 'destination_port' not in http_added[0]
+          - mock_case_runs.results[1].stdout_lines | last is search('changed=0')
+        fail_msg: >-
+          The private API load balancer is wrong or not idempotent.
+          Load balancers: {{ mock_state.load_balancers }}. Requests: {{ mock_requests }}
+          add_service bodies: {{ mock_bodies | selectattr('request', 'search', '/actions/add_service$') | list }}
+          Outputs: {{ mock_case_runs.results | map(attribute='stdout_lines') | map('last') | list }}
+        success_msg: >-
+          api-lb at 10.0.1.5, public interface disabled once, health checks set, tcp
+          destination_port defaulted to listen_port, http left to Hetzner; second run unchanged
+
+    - name: Case - network zone and load balancer location from the default location, twice
+      ansible.builtin.include_tasks: tasks/run_case.yml
+      vars:
+        case:
+          name: location_defaults
+          playbook: location_defaults.yml
+          runs: 2
+
+    - name: Assert the subnet zone and load balancer location follow hel1
+      vars:
+        subnet_bodies: >-
+          {{ mock_bodies | selectattr('request', 'search', '/actions/add_subnet$')
+             | map(attribute='body') | list }}
+        lb_bodies: >-
+          {{ mock_bodies | selectattr('request', 'match', 'POST /load_balancers$')
+             | map(attribute='body') | list }}
+        lb: "{{ mock_state.load_balancers | selectattr('name', 'eq', 'zone-lb') | first | default({}) }}"
+      ansible.builtin.assert:
+        that:
+          - mock_case_runs.results | map(attribute='rc') | list == [0, 0]
+          - subnet_bodies | map(attribute='network_zone') | list == ['eu-central']
+          - lb_bodies | length == 1 and lb_bodies[0].network_zone is not defined
+          - lb.location.name == 'hel1'
+          - mock_case_runs.results[1].stdout_lines | last is search('changed=0')
+        fail_msg: >-
+          The subnet zone or load balancer location did not follow hcloud_default_location.
+          add_subnet bodies: {{ subnet_bodies }}. Load balancer bodies: {{ lb_bodies }}.
+          Outputs: {{ mock_case_runs.results | map(attribute='stdout_lines') | map('last') | list }}
+        success_msg: "subnet in eu-central and load balancer in hel1 from hcloud_default_location; second run unchanged"
 
     # The shipped dynamic inventory snippet, run through the real
     # hetzner.hcloud.hcloud plugin (it honours HCLOUD_ENDPOINT too).

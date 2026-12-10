@@ -73,7 +73,7 @@ collections:
     version: ">=6.9.0,<8.0.0"
 ```
 
-The role supports `hetzner.hcloud` `>=6.9.0,<8.0.0` (checked by `preflight.yml`); CI tests the latest 7.x release. A new major version is only allowed after it has been tested.
+The role supports `hetzner.hcloud` `>=6.9.0,<8.0.0` (checked by `preflight.yml`); CI tests the latest 7.x release. A new major version is only allowed after it has been tested. Load balancer service health checks need `>=7.1.0`: older versions re-send them on every run, so preflight refuses them there.
 
 ### Python
 
@@ -121,7 +121,7 @@ All tunables are prefixed `hcloud_*`. Full documented defaults are in [`defaults
 | `hcloud_state` | str | `present` | Global default state (`present`\|`absent`) |
 | `hcloud_allow_teardown` | bool | `false` | Hard guard - must be `true` to allow any `state: absent` |
 | `hcloud_no_log` | bool | `true` | Suppress sensitive output; set `false` for debugging only |
-| `hcloud_default_location` | str | `fsn1` | Fallback location slug for servers/IPs |
+| `hcloud_default_location` | str | `fsn1` | Fallback location slug for servers, IPs and load balancers; subnetworks without `network_zone` get its zone |
 | `hcloud_default_image` | str | `debian-12` | Fallback OS image for servers |
 | `hcloud_managed_label_key` | str | `managed-by` | Label key stamped on every created resource |
 | `hcloud_managed_label_value` | str | `ansible-hetzner-cloud` | Label value paired with the managed-by key |
@@ -135,7 +135,7 @@ All tunables are prefixed `hcloud_*`. Full documented defaults are in [`defaults
 |---|---|---|---|
 | `hcloud_ssh_keys` | list[dict] | `[]` | SSH keys to upload. Required sub-keys: `name`. |
 | `hcloud_networks` | list[dict] | `[]` | Private networks. Required sub-keys: `name`, `ip_range`. |
-| `hcloud_subnetworks` | list[dict] | `[]` | Subnets within networks. Required sub-keys: `network`, `type`, `network_zone`, `ip_range`. |
+| `hcloud_subnetworks` | list[dict] | `[]` | Subnets within networks. Required sub-keys: `network`, `type`, `ip_range`; `network_zone` defaults to the zone of `hcloud_default_location`. |
 | `hcloud_firewalls` | list[dict] | `[]` | Firewall rules and `apply_to` bindings (servers or label selectors). Required sub-keys: `name`. |
 | `hcloud_placement_groups` | list[dict] | `[]` | Anti-affinity groups. Required sub-keys: `name`, `type` (`spread`). |
 | `hcloud_servers` | list[dict] | `[]` | Compute instances. Required sub-keys: `name`, `server_type` (when `state: present`). |
@@ -143,7 +143,7 @@ All tunables are prefixed `hcloud_*`. Full documented defaults are in [`defaults
 | `hcloud_primary_ips` | list[dict] | `[]` | Stable pre-created public IPs. Required sub-keys: `name`, `type`. |
 | `hcloud_floating_ips` | list[dict] | `[]` | Floating IPs (e.g. HA VIP for a load balancer). Required sub-keys: `name`, `type`. |
 | `hcloud_volumes` | list[dict] | `[]` | Block storage volumes. Required sub-keys: `name`, `size`. |
-| `hcloud_load_balancers` | list[dict] | `[]` | Managed load balancers (off by default). Required sub-keys: `name`, `load_balancer_type`. |
+| `hcloud_load_balancers` | list[dict] | `[]` | Managed load balancers (off by default). Required sub-keys: `name`, `load_balancer_type`. Optional: a fixed private address (`network_ip`), no public interface (`disable_public_interface`) and service health checks (`services[].health_check`). |
 
 Full per-item sub-key documentation is in [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md).
 
@@ -207,7 +207,7 @@ The `molecule/teardown-gate/` scenario is also fully offline (no `HCLOUD_TOKEN`)
 molecule test -s teardown-gate
 ```
 
-The `molecule/mock-api/` scenario makes real `hetzner.hcloud` module calls against an in-memory stand-in of the Hetzner API on `127.0.0.1` (dummy token, no cloud resources) and asserts on the requests it receives: floating IP re-runs, scoped `--tags` runs, single-pass teardown, firewall bindings, server options, `--check` and the dynamic inventory snippet. It needs no Docker. Set `MOCK_HCLOUD_PORT` if port 18742 is taken.
+The `molecule/mock-api/` scenario makes real `hetzner.hcloud` module calls against an in-memory stand-in of the Hetzner API on `127.0.0.1` (dummy token, no cloud resources) and asserts on the requests it receives: floating IP re-runs, scoped `--tags` runs, single-pass teardown, firewall bindings, server options, a private load balancer with health checks, `--check` and the dynamic inventory snippet. It needs no Docker. Set `MOCK_HCLOUD_PORT` if port 18742 is taken.
 
 ```bash
 molecule test -s mock-api
