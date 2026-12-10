@@ -154,6 +154,14 @@ argument_specs:
             required: false
             default: {}
             description: Arbitrary key/value labels to stamp on this resource.
+          force:
+            type: bool
+            required: false
+            default: false
+            description: >
+              Recreate the key in Hetzner Cloud when public_key differs from the
+              stored one. Without it the module only warns and keeps the old key.
+              Existing servers keep their authorized_keys either way.
           state:
             type: str
             required: false

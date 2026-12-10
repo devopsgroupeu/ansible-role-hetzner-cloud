@@ -343,6 +343,61 @@
           Outputs: {{ mock_case_runs.results | map(attribute='stdout_lines') | map('last') | list }}
         success_msg: "Volume created before the server, attached at creation, second run unchanged"
 
+    - name: Case - changed SSH public key without force
+      ansible.builtin.include_tasks: tasks/run_case.yml
+      vars:
+        case:
+          name: ssh_key_no_force
+          playbook: ssh_key_rotate.yml
+          seed:
+            ssh_keys:
+              - {name: ops-key, public_key: ssh-ed25519 AAAAold0}
+          args: [-e, case_key=AAAAnew0, -e, case_force=false]
+
+    - name: Assert a changed key without force only warns
+      vars:
+        key: "{{ mock_state.ssh_keys | selectattr('name', 'eq', 'ops-key') | first | default({}) }}"
+      ansible.builtin.assert:
+        that:
+          - mock_case_runs.results[0].rc == 0
+          # Warnings go to stderr.
+          - mock_case_runs.results[0].stderr is search('Use the force=true argument')
+          - mock_requests | select('match', 'DELETE /ssh_keys/') | list | length == 0
+          - key.public_key == 'ssh-ed25519 AAAAold0'
+        fail_msg: >-
+          Without force the key must stay and the module must warn.
+          Requests: {{ mock_requests }}. Keys: {{ mock_state.ssh_keys }}
+          Output: {{ mock_case_runs.results[0].stdout_lines | default([]) | last }}
+        success_msg: "changed key without force: kept, warned"
+
+    - name: Case - changed SSH public key with force, twice
+      ansible.builtin.include_tasks: tasks/run_case.yml
+      vars:
+        case:
+          name: ssh_key_force
+          playbook: ssh_key_rotate.yml
+          seed:
+            ssh_keys:
+              - {name: ops-key, public_key: ssh-ed25519 AAAAold0}
+          args: [-e, case_key=AAAAnew0, -e, case_force=true]
+          runs: 2
+
+    - name: Assert force recreates the key once
+      vars:
+        key: "{{ mock_state.ssh_keys | selectattr('name', 'eq', 'ops-key') | list }}"
+      ansible.builtin.assert:
+        that:
+          - mock_case_runs.results | map(attribute='rc') | list == [0, 0]
+          - mock_requests | select('match', 'DELETE /ssh_keys/') | list | length == 1
+          - mock_requests | select('match', 'POST /ssh_keys$') | list | length == 1
+          - key | length == 1 and key[0].public_key == 'ssh-ed25519 AAAAnew0'
+          - mock_case_runs.results[1].stdout_lines | last is search('changed=0')
+        fail_msg: >-
+          force did not recreate the key exactly once.
+          Requests: {{ mock_requests }}. Keys: {{ mock_state.ssh_keys }}
+          Outputs: {{ mock_case_runs.results | map(attribute='stdout_lines') | map('last') | list }}
+        success_msg: "changed key with force: recreated once, second run unchanged"
+
     - name: Case - check mode with provisioning enabled
       ansible.builtin.include_tasks: tasks/run_case.yml
       vars:

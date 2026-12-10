@@ -133,7 +133,7 @@ All tunables are prefixed `hcloud_*`. Full documented defaults are in [`defaults
 
 | Variable | Type | Default | Description |
 |---|---|---|---|
-| `hcloud_ssh_keys` | list[dict] | `[]` | SSH keys to upload. Required sub-keys: `name`. |
+| `hcloud_ssh_keys` | list[dict] | `[]` | SSH keys to upload. Required sub-keys: `name`. Set `force: true` to recreate a key whose `public_key` changed. |
 | `hcloud_networks` | list[dict] | `[]` | Private networks. Required sub-keys: `name`, `ip_range`. |
 | `hcloud_subnetworks` | list[dict] | `[]` | Subnets within networks. Required sub-keys: `network`, `type`, `ip_range`; `network_zone` defaults to the zone of `hcloud_default_location`. |
 | `hcloud_firewalls` | list[dict] | `[]` | Firewall rules and `apply_to` bindings (servers or label selectors). Required sub-keys: `name`. |

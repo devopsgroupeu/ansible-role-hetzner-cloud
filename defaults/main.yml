@@ -70,6 +70,7 @@ hcloud_inventory_groups:
 #   - name: ops-key
 #     public_key: "ssh-ed25519 AAAA..."
 #     labels: {team: platform}
+#     force: false   # true: recreate the key when public_key changed
 #     state: present
 hcloud_ssh_keys: []
 

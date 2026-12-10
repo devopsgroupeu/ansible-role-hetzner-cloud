@@ -1,0 +1,18 @@
+---
+# An existing SSH key whose public key changed: with force the role
+# recreates it, without force the module only warns. Pass -e case_key=<blob>
+# and -e case_force=<bool>.
+- name: Case - changed SSH public key, with and without force
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+    hcloud_ssh_keys:
+      - name: ops-key
+        public_key: "ssh-ed25519 {{ case_key }}"
+        force: "{{ case_force | bool }}"
+
+  roles:
+    - ansible-role-hetzner-cloud

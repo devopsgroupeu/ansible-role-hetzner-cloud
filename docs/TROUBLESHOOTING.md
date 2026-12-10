@@ -124,6 +124,14 @@ loop_control:
 
 **Fix:** Manage SSH keys at the OS level (`authorized_keys`) for existing servers.
 
+### Changed SSH public key is not applied
+
+**Symptom:** After changing `public_key` of an `hcloud_ssh_keys` entry the run is green but warns "has a different public key than the one provided. Use the force=true argument", and new servers still get the old key.
+
+**Cause:** `hetzner.hcloud.ssh_key` does not replace a stored key unless asked to.
+
+**Fix:** Set `force: true` on that entry. The role then deletes and recreates the key, so servers created afterwards get the new one. Existing servers keep their `authorized_keys`; push the new key to them at the OS level.
+
 ### Firewall rules reordering
 
 **Symptom:** The task reports `changed` every run even though rules look the same.

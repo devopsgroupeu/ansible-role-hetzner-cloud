@@ -15,7 +15,10 @@ Every request is logged; the test harness reads and resets state through:
 Usage: mock_hcloud.py <port>   (binds 127.0.0.1 only)
 """
 
+import base64
+import binascii
 import copy
+import hashlib
 import json
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -85,6 +88,15 @@ def ref(collection, value):
     return by_name(collection, value)
 
 
+def ssh_fingerprint(public_key, oid):
+    """MD5 fingerprint as the API returns it (a fake one for unparsable keys)."""
+    try:
+        digest = hashlib.md5(base64.b64decode(public_key.split()[1], validate=True)).hexdigest()
+    except (AttributeError, IndexError, ValueError, binascii.Error):
+        return "00:11:%d" % oid
+    return ":".join(digest[i:i + 2] for i in range(0, 32, 2))
+
+
 def ipv4():
     return "203.0.113.%d" % (STATE["next_id"] % 250 + 1)
 
@@ -96,7 +108,8 @@ def build(col, body):
             "created": TS, "protection": {"delete": False}}
     loc = ref("locations", body.get("location") or body.get("home_location") or "fsn1")
     if col == "ssh_keys":
-        base.update(public_key=body.get("public_key"), fingerprint="00:11:%d" % oid)
+        base.update(public_key=body.get("public_key"),
+                    fingerprint=ssh_fingerprint(body.get("public_key"), oid))
     elif col == "networks":
         base.update(ip_range=body.get("ip_range"), subnets=body.get("subnets") or [],
                     routes=[], servers=[], load_balancers=[],

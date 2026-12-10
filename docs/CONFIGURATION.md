@@ -72,6 +72,7 @@ hcloud_ssh_keys:
 | `name` | str | Yes | SSH key name (unique identifier in Hetzner Cloud). |
 | `public_key` | str | No | SSH public key string. Required when `state: present`. |
 | `labels` | dict | No | Arbitrary key/value labels. |
+| `force` | bool | No | Default `false`. Recreate the key in Hetzner Cloud when `public_key` differs from the stored one. Without it the module only warns and the old key stays. Existing servers keep their `authorized_keys` either way; only servers created afterwards get the new key. |
 | `state` | str | No | Per-resource state override. Defaults to `hcloud_state`. |
 
 ---
