@@ -40,7 +40,7 @@ roles:
   - name: devopsgroupeu.hetzner-cloud
     src: https://github.com/devopsgroupeu/ansible-role-hetzner-cloud
     scm: git
-    version: "v1.3.0"   # use the latest tag
+    version: "v1.4.0"   # use the latest tag
 ```
 
 ```bash
