@@ -70,11 +70,12 @@ argument_specs:
       hcloud_default_location:
         type: str
         required: false
-        default: fsn1
+        default: nbg1
         description: >
           Fallback Hetzner Cloud location slug for servers, primary IPs and
-          load balancers when not specified per-resource (e.g. fsn1, nbg1,
-          hel1, ash, hil). Subnetworks without network_zone get its zone.
+          load balancers when not specified per-resource (e.g. nbg1, hel1,
+          fsn1, ash, hil). Subnetworks without network_zone get its zone.
+          Not every location sells every server type.
 
       hcloud_default_image:
         type: str
@@ -154,6 +155,14 @@ argument_specs:
             required: false
             default: {}
             description: Arbitrary key/value labels to stamp on this resource.
+          force:
+            type: bool
+            required: false
+            default: false
+            description: >
+              Recreate the key in Hetzner Cloud when public_key differs from the
+              stored one. Without it the module only warns and keeps the old key.
+              Existing servers keep their authorized_keys either way.
           state:
             type: str
             required: false
@@ -431,7 +440,7 @@ argument_specs:
             type: str
             required: false
             description: >
-              Location slug (e.g. fsn1, nbg1). Defaults to hcloud_default_location.
+              Location slug (e.g. nbg1, hel1). Defaults to hcloud_default_location.
               Placement is by location only (Hetzner removed 'datacenter' on
               2026-07-01).
           ssh_keys:
@@ -608,7 +617,7 @@ argument_specs:
             type: str
             required: false
             description: >
-              Location slug for placement (e.g. fsn1, nbg1). Defaults to
+              Location slug for placement (e.g. nbg1, hel1). Defaults to
               hcloud_default_location unless 'server' is set. Placement is by
               location only (Hetzner removed 'datacenter' on 2026-07-01).
           server:
@@ -666,7 +675,7 @@ argument_specs:
             type: str
             required: false
             description: >
-              Location slug to anchor this IP to (e.g. fsn1). Required when
+              Location slug to anchor this IP to (e.g. nbg1). Required when
               state=present unless 'server' is set.
           server:
             type: str

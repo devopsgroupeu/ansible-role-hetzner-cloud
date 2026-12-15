@@ -14,6 +14,8 @@
     public_key: "{{ item.public_key | default(omit) }}"
     labels: "{{ {hcloud_managed_label_key: hcloud_managed_label_value} | combine(item.labels | default({})) }}"
     state: "{{ item.state | default(hcloud_state) }}"
+    # Without force a changed public_key only warns and the old key stays.
+    force: "{{ item.force | default(omit) }}"
   loop: "{{ hcloud_ssh_keys }}"
   loop_control:
     label: "{{ item.name }} ({{ item.state | default(hcloud_state) }})"

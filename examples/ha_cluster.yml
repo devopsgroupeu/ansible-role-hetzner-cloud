@@ -87,7 +87,7 @@
       - name: cp-01
         server_type: cx33
         image: debian-12
-        location: fsn1
+        location: nbg1
         ssh_keys:
           - ops-key
         firewalls:
@@ -100,7 +100,7 @@
       - name: cp-02
         server_type: cx33
         image: debian-12
-        location: fsn1
+        location: nbg1
         ssh_keys:
           - ops-key
         firewalls:
@@ -113,7 +113,7 @@
       - name: cp-03
         server_type: cx33
         image: debian-12
-        location: fsn1
+        location: nbg1
         ssh_keys:
           - ops-key
         firewalls:
@@ -126,7 +126,7 @@
       - name: wk-01
         server_type: cx43
         image: debian-12
-        location: fsn1
+        location: nbg1
         ssh_keys:
           - ops-key
         firewalls:
@@ -138,7 +138,7 @@
       - name: wk-02
         server_type: cx43
         image: debian-12
-        location: fsn1
+        location: nbg1
         ssh_keys:
           - ops-key
         firewalls:
@@ -168,7 +168,7 @@
     hcloud_floating_ips:
       - name: ingress-vip
         type: ipv4
-        home_location: fsn1
+        home_location: nbg1
         labels:
           role: vip
           cluster: prod

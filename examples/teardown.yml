@@ -69,7 +69,7 @@
     hcloud_floating_ips:
       - name: ingress-vip
         type: ipv4
-        home_location: fsn1
+        home_location: nbg1
         state: absent
 
     hcloud_subnetworks:

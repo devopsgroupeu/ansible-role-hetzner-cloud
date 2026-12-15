@@ -34,8 +34,9 @@ hcloud_no_log: true
 
 # Fallback location for servers, primary IPs and load balancers when not set
 # per-resource. Subnetworks without network_zone get its zone (vars/main.yml).
-# Hetzner location slug (e.g. fsn1, nbg1, hel1, ash, hil).
-hcloud_default_location: fsn1
+# Hetzner location slug (e.g. nbg1, hel1, fsn1, ash, hil). Server types sold
+# differ per location and change over time; check the Hetzner Console.
+hcloud_default_location: nbg1
 
 # Fallback OS image for servers when not set per-resource.
 hcloud_default_image: debian-12
@@ -70,6 +71,7 @@ hcloud_inventory_groups:
 #   - name: ops-key
 #     public_key: "ssh-ed25519 AAAA..."
 #     labels: {team: platform}
+#     force: false   # true: recreate the key when public_key changed
 #     state: present
 hcloud_ssh_keys: []
 
@@ -174,7 +176,7 @@ hcloud_server_networks: []
 # hcloud_primary_ips:
 #   - name: cp-01-ipv4
 #     type: ipv4
-#     location: fsn1
+#     location: nbg1
 #     auto_delete: false
 #     state: present
 hcloud_primary_ips: []
@@ -185,7 +187,7 @@ hcloud_primary_ips: []
 # hcloud_floating_ips:
 #   - name: ingress-vip
 #     type: ipv4
-#     home_location: fsn1
+#     home_location: nbg1
 #     labels: {}
 #     state: present
 hcloud_floating_ips: []
@@ -197,7 +199,7 @@ hcloud_floating_ips: []
 # hcloud_volumes:
 #   - name: vault-data
 #     size: 20
-#     location: fsn1
+#     location: nbg1
 #     format: ext4
 #     automount: false
 #     state: present
@@ -212,7 +214,7 @@ hcloud_volumes: []
 # hcloud_load_balancers:
 #   - name: api-lb
 #     load_balancer_type: lb11
-#     location: fsn1
+#     location: nbg1
 #     network: prod-net
 #     network_ip: "10.0.1.5"          # optional fixed private address
 #     disable_public_interface: true  # optional, needs network
