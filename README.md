@@ -40,14 +40,14 @@ roles:
   - name: devopsgroupeu.hetzner-cloud
     src: https://github.com/devopsgroupeu/ansible-role-hetzner-cloud
     scm: git
-    version: "v1.1.0"   # use the latest tag
+    version: "v1.3.0"   # use the latest tag
 ```
 
 ```bash
 ansible-galaxy install -r requirements.yml
 ```
 
-Once published to Ansible Galaxy, the role can also be installed by name:
+The role is also on Ansible Galaxy and can be installed by name:
 
 ```bash
 ansible-galaxy role install devopsgroupeu.hetzner-cloud
